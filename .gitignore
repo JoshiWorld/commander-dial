@@ -1,0 +1,34 @@
+# ESP-IDF build artifacts
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# KiCad
+*.kicad_prl
+*-backups/
+
+# FreeCAD
+*.FCStd1
+*.FCBak
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.*
+!.env.example
