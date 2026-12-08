@@ -1,64 +1,78 @@
 
+#include <algorithm>
+#include <cinttypes>
+#include <cstdint>
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 
 
 #include "display.hpp"
+#include "graphics.hpp"
+#include "ui.hpp"
 
 namespace {
 
 constexpr char TAG[] = "CommanderDial";
 
+constexpr int32_t STARTING_LIFE = 40;
+
+constexpr int64_t DEMO_INTERVAL_US = 2 * 1000 * 1000;
+
 commander::Display display;
-
-struct TestColor {
-  const char *name;
-  uint16_t value;
-};
-
-constexpr TestColor TEST_COLORS[] = {{"RED", 0xF800},
-                                     {"GREEN", 0x07E0},
-                                     {"BLUE", 0x001F},
-                                     {"WHITE", 0xFFFF},
-                                     {"BLACK", 0x0000}};
-
-void runColorTest() {
-  for (const auto &color : TEST_COLORS) {
-    ESP_LOGI(TAG, "Testing color: %s", color.name);
-
-    ESP_ERROR_CHECK(display.fill(color.value));
-
-    vTaskDelay(pdMS_TO_TICKS(1000));
-  }
-}
-
-void drawColorBars() {
-  constexpr int BAR_WIDTH = commander::Display::WIDTH / 5;
-
-  int x = 0;
-
-  for (const auto &color : TEST_COLORS) {
-    ESP_ERROR_CHECK(display.fillRect(x, 0, BAR_WIDTH,
-                                     commander::Display::HEIGHT, color.value));
-
-    x += BAR_WIDTH;
-  }
-
-  ESP_LOGI(TAG, "Color bars rendered");
-}
+commander::Graphics graphics;
+commander::UI ui;
 
 } // namespace
 
 extern "C" void app_main(void) {
-  ESP_LOGI(TAG, "Commander Dial - Display Test");
+  ESP_LOGI(TAG, "Commander Dial - Graphics Test");
 
   ESP_ERROR_CHECK(display.initialize());
 
-  runColorTest();
-  drawColorBars();
+  ESP_ERROR_CHECK(graphics.initialize(display));
 
-  ESP_LOGI(TAG, "Display test completed");
+  ui.initialize();
+
+  ESP_LOGI(TAG, "Free internal RAM: %u bytes",
+           static_cast<unsigned>(
+               heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+
+  ESP_LOGI(TAG, "Free DMA RAM: %u bytes",
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_DMA)));
+
+  int32_t life = STARTING_LIFE;
+
+  ui.setLife(life);
+
+  int64_t lastUpdate = esp_timer_get_time();
+
+  ESP_LOGI(TAG, "Application initialized");
+
+  while (true) {
+    const int64_t now = esp_timer_get_time();
+
+    if (now - lastUpdate >= DEMO_INTERVAL_US) {
+      lastUpdate = now;
+
+      life = life <= -5 ? STARTING_LIFE : life - 1;
+
+      ui.setLife(life);
+
+      ESP_LOGI(TAG, "Life total: %" PRId32, life);
+    }
+
+    const uint32_t nextUpdate = graphics.update();
+
+    const uint32_t delayMs = std::clamp<uint32_t>(nextUpdate, 5, 20);
+
+    const TickType_t delayTicks = pdMS_TO_TICKS(delayMs);
+
+    vTaskDelay(delayTicks > 0 ? delayTicks : 1);
+  }
 }

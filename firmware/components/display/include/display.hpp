@@ -30,6 +30,13 @@ public:
                                  (blue >> 3));
   }
 
+  static constexpr int BUFFER_ROWS = 20;
+
+  static constexpr uint32_t BUFFER_SIZE =
+      WIDTH * BUFFER_ROWS * sizeof(uint16_t);
+
+  esp_err_t drawBitmap(int x, int y, int width, int height, const void *pixels);
+
 private:
   esp_lcd_panel_io_handle_t io_ = nullptr;
   esp_lcd_panel_handle_t panel_ = nullptr;

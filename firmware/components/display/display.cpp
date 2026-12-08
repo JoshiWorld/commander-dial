@@ -10,7 +10,6 @@
 #include "esp_lcd_gc9a01.h"
 #include "esp_log.h"
 
-
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -27,7 +26,6 @@ constexpr gpio_num_t PIN_DC = GPIO_NUM_9;
 constexpr gpio_num_t PIN_RST = GPIO_NUM_14;
 
 constexpr int SPI_CLOCK_HZ = 20 * 1000 * 1000;
-constexpr int BUFFER_ROWS = 20;
 
 SemaphoreHandle_t transferDone = nullptr;
 
@@ -154,21 +152,47 @@ esp_err_t Display::fillRect(int x, int y, int width, int height,
   for (int offset = 0; offset < height; offset += BUFFER_ROWS) {
     const int rows = std::min(BUFFER_ROWS, height - offset);
 
-    result = esp_lcd_panel_draw_bitmap(panel_, x, y + offset, x + width,
-                                       y + offset + rows, buffer);
+    result = drawBitmap(x, y + offset, width, rows, buffer);
 
     if (result != ESP_OK) {
       break;
     }
-
-    // Wait until DMA has finished reading
-    // the pixel buffer.
-    xSemaphoreTake(transferDone, portMAX_DELAY);
   }
 
   heap_caps_free(buffer);
 
   return result;
+}
+
+esp_err_t Display::drawBitmap(int x, int y, int width, int height,
+                              const void *pixels) {
+  if (!initialized_) {
+    return ESP_ERR_INVALID_STATE;
+  }
+
+  if (pixels == nullptr || x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT ||
+      width <= 0 || height <= 0 || width > WIDTH - x || height > HEIGHT - y) {
+    return ESP_ERR_INVALID_ARG;
+  }
+
+  const size_t transferSize = width * height * sizeof(uint16_t);
+
+  if (transferSize > BUFFER_SIZE) {
+    return ESP_ERR_INVALID_SIZE;
+  }
+
+  const esp_err_t result =
+      esp_lcd_panel_draw_bitmap(panel_, x, y, x + width, y + height, pixels);
+
+  if (result != ESP_OK) {
+    return result;
+  }
+
+  // Wait until DMA has finished reading
+  // the supplied pixel buffer.
+  xSemaphoreTake(transferDone, portMAX_DELAY);
+
+  return ESP_OK;
 }
 
 } // namespace commander

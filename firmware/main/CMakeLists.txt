@@ -8,10 +8,8 @@ idf_component_register(
     PRIV_REQUIRES
         freertos
         log
-        esp_system
-        esp_hw_support
         esp_timer
-        esp_app_format
-        esp_driver_gpio
         display
+        graphics
+        ui
 )
